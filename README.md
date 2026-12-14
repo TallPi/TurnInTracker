@@ -5,6 +5,8 @@
 **A small, dedicated window that shows only the quests you can hand in right now, and where to hand them in.**
 
 The normal quest tracker mixes finished quests in with everything you're still working on. Turn-In Tracker gives the finished ones their own list, so you can see at a glance what to turn in before you head back to town.
+Sure you can go through your questlog by hand, and you can.. but now you dont have to!
+Vibecoded with Claude because i have access, and couldnt find what i wanted in an addon.
 
 ## Features
 
