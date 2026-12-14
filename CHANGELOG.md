@@ -1,0 +1,20 @@
+# Changelog
+
+## 1.0.0 - Initial release
+
+A dedicated window that lists only the quests ready to turn in.
+
+### Features
+- **Ready-to-turn-in list:** only quests with every objective complete. Each row shows the level, the turn-in NPC and zone, and the XP reward.
+- **Click to find the turn-in:** left-click a quest to open the world map on its turn-in zone. With Questie installed, the turn-in NPC's icon flashes.
+- **Focus:** right-click a quest to focus (super-track) it.
+- **Completion alert:** a sound and a chat message the moment a quest becomes ready. Choose from 5 game sounds, or none.
+- **Sorting:** level (low to high, high to low), zone (grouped under zone headings) or XP (high to low, low to high).
+- **Unobtrusive:** hides itself when nothing is ready. Can be moved, locked and collapsed, and it remembers its position.
+- **Options menu:** right-click the title bar.
+- **Slash commands:** `/turnin` (or `/tit`). Type `/turnin help` for the full list.
+
+### Notes
+- Made for World of Warcraft Forever (1.60.x).
+- Questie is optional but recommended: it supplies turn-in NPC names, map highlighting and XP values.
+- The map can't be opened during combat.

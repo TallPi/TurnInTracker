@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: Turn-In Tracker
+## Notes: A small window listing only the quests that are ready to hand in. Click one to see where to turn it in on the map.
+## Author: Yxmord
+## Version: 1.0.0
+## Category: Quests
+## IconTexture: Interface\AddOns\TurnInTracker\Media\Icon.png
+## X-License: MIT
+## X-Website: https://github.com/TallPi/TurnInTracker
+## SavedVariables: TurnInTrackerDB
+## OptionalDeps: Questie
+
+TurnInTracker.lua

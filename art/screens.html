@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; }
+  body {
+    font-family: "Friz Quadrata TT", Georgia, "Times New Roman", serif;
+    background:
+      radial-gradient(ellipse at 75% 40%, rgba(40,110,80,0.35), transparent 60%),
+      radial-gradient(ellipse at 15% 90%, rgba(120,80,20,0.25), transparent 55%),
+      linear-gradient(160deg, #0d1a16 0%, #08110e 55%, #050807 100%);
+    color: #fff;
+    position: relative;
+  }
+  /* faint map grid */
+  body::before {
+    content: ""; position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(95,191,138,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(95,191,138,0.05) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  .scene { position: absolute; inset: 0; display: none; }
+  .scene.on { display: block; }
+
+  /* ---------- headline ---------- */
+  .copy { position: absolute; left: 70px; top: 0; bottom: 0; width: 470px;
+          display: flex; flex-direction: column; justify-content: center; }
+  .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 34px; }
+  .brand img { width: 64px; height: 64px; }
+  .brand span { font-size: 22px; color: #ffd100; letter-spacing: 1px; }
+  h1 { font-size: 46px; line-height: 1.12; margin: 0 0 22px; font-weight: normal;
+       color: #fff; text-shadow: 0 3px 12px rgba(0,0,0,0.6); }
+  h1 em { font-style: normal; color: #ffd24a; }
+  p.sub { font-family: "Segoe UI", Arial, sans-serif; font-size: 21px; line-height: 1.5;
+          color: #b9cdc3; margin: 0; }
+
+  /* ---------- addon window (scaled-up replica) ---------- */
+  .win { position: absolute; width: 470px;
+         background: rgba(13,13,18,0.92); border: 2px solid rgba(77,204,102,0.65);
+         box-shadow: 0 20px 60px rgba(0,0,0,0.7); }
+  .tbar { height: 40px; display: flex; align-items: center; padding: 0 8px 0 14px;
+          background: rgba(51,153,77,0.35); }
+  .tbar .t { flex: 1; color: #ffd100; font-size: 19px; text-shadow: 1px 1px 0 #000; }
+  .tbar .t b { color: #fff; font-weight: normal; }
+  .sortbtn { font-family: "Segoe UI", Arial, sans-serif; font-size: 14px; color: #fff;
+             background: rgba(0,0,0,0.4); padding: 4px 10px; margin-right: 10px; }
+  .sortbtn.hot { outline: 1px solid rgba(255,255,255,0.5); background: rgba(255,255,255,0.12); }
+  .tbtn { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
+          color: #fff; font-size: 22px; font-family: Arial, sans-serif; }
+  .close { width: 26px; height: 26px; border-radius: 4px; margin-left: 4px;
+           background: linear-gradient(#a32020, #5a0c0c); border: 1px solid #2a0505;
+           color: #ffd9a0; font: bold 16px Arial, sans-serif; display: flex; align-items: center; justify-content: center; }
+  .rows { padding: 8px 10px 10px; }
+  .row { position: relative; height: 54px; padding: 5px 8px 0 40px; }
+  .row.hl { background: rgba(255,255,255,0.08); }
+  .row.new { background: rgba(77,255,102,0.12); box-shadow: inset 0 0 0 1px rgba(77,255,102,0.45); }
+  .qi { position: absolute; left: 8px; top: 15px; width: 22px; height: 22px; border-radius: 50%;
+        background: radial-gradient(circle at 40% 35%, #fff3a0, #ffc81e 55%, #b57a00);
+        color: #3a2400; font: bold 16px Georgia, serif; display: flex; align-items: center; justify-content: center;
+        box-shadow: 0 0 6px rgba(255,200,30,0.6); }
+  .qt { color: #4dff66; font-size: 19px; white-space: nowrap; overflow: hidden; text-shadow: 1px 1px 0 #000;
+        padding-right: 90px; }
+  .qt.focus { color: #ffd100; }
+  .qxp { position: absolute; right: 8px; top: 8px; font-family: "Segoe UI", Arial, sans-serif;
+         font-size: 14px; color: #99ccff; }
+  .qs { font-family: "Segoe UI", Arial, sans-serif; font-size: 14.5px; color: #b3b3b3; margin-top: 3px;
+        white-space: nowrap; overflow: hidden; }
+  .zone { color: #ffd100; font-family: "Segoe UI", Arial, sans-serif; font-size: 14.5px; font-weight: 600;
+          padding: 8px 0 3px 8px; letter-spacing: 0.3px; }
+
+  /* ---------- context menu ---------- */
+  .menu { position: absolute; background: rgba(12,12,14,0.97); border: 1px solid #555;
+          border-radius: 4px; padding: 8px 0; min-width: 250px;
+          font-family: "Segoe UI", Arial, sans-serif; font-size: 16px;
+          box-shadow: 0 12px 40px rgba(0,0,0,0.8); }
+  .menu .mt { color: #ffd100; padding: 4px 18px 8px; }
+  .menu .mi { color: #fff; padding: 6px 18px 6px 44px; position: relative; }
+  .menu .mi.hov { background: rgba(255,255,255,0.1); }
+  .menu .mi .rad { position: absolute; left: 16px; top: 9px; width: 15px; height: 15px; border-radius: 50%;
+                   border: 2px solid #888; }
+  .menu .mi .rad.on { border-color: #ffd100; }
+  .menu .mi .rad.on::after { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: #ffd100; }
+  .menu .mi .chk { position: absolute; left: 16px; top: 9px; width: 15px; height: 15px; border: 2px solid #888; }
+  .menu .mi .chk.on::after { content: "✔"; position: absolute; left: 0px; top: -5px; color: #ffd100; font-size: 15px; }
+  .menu .mi .arr { position: absolute; right: 14px; color: #aaa; }
+  .menu .div { height: 1px; background: #444; margin: 6px 12px; }
+
+  /* ---------- cursor ---------- */
+  .cursor { position: absolute; width: 34px; height: 40px; }
+
+  /* ---------- map ---------- */
+  .map { position: absolute; width: 560px; height: 400px; border: 6px solid #4a3415;
+         box-shadow: 0 20px 60px rgba(0,0,0,0.7), inset 0 0 60px rgba(80,50,10,0.55);
+         background: radial-gradient(ellipse at 50% 45%, #e6d3a3 0%, #d2b77d 55%, #a98a52 100%); overflow: hidden; }
+  .map .mlabel { position: absolute; font-size: 17px; color: #3d2a0e; letter-spacing: 1px; }
+  .map .mtitle { position: absolute; left: 0; right: 0; top: 0; height: 38px; background: rgba(40,25,8,0.85);
+                 color: #ffd100; font-size: 18px; display: flex; align-items: center; justify-content: center; }
+
+  /* ---------- chat ---------- */
+  .chat { position: absolute; width: 640px; padding: 14px 18px; background: rgba(0,0,0,0.55);
+          font-family: "Segoe UI", Arial, sans-serif; font-size: 18px; line-height: 1.6;
+          text-shadow: 1px 1px 1px #000; border-radius: 3px; }
+  .c-sys { color: #ffff00; }
+  .c-tag { color: #33ff99; }
+  .c-ok  { color: #4dff66; }
+  .c-say { color: #fff; }
+  .c-obj { color: #ffff00; }
+  .speaker { position: absolute; }
+</style>
+</head>
+<body>
+
+<!-- =============== 1: hero =============== -->
+<div class="scene" id="s1">
+  <div class="copy">
+    <div class="brand"><img src="logo.svg"><span>TURN-IN TRACKER</span></div>
+    <h1>Every quest you can <em>hand in</em>, at a glance</h1>
+    <p class="sub">A dedicated window that lists only quests ready to turn in, with the NPC, zone and XP reward on every row.</p>
+  </div>
+  <div class="win" style="left:700px; top:150px;">
+    <div class="tbar"><div class="t">Ready to Turn In <b>(5)</b></div><div class="sortbtn">Lvl low</div><div class="tbtn">–</div><div class="close">✕</div></div>
+    <div class="rows">
+      <div class="row"><div class="qi">?</div><div class="qt">[7] Kobold Candles</div><div class="qxp">450 xp</div><div class="qs">William Pestle - Elwynn Forest</div></div>
+      <div class="row"><div class="qi">?</div><div class="qt">[8] Gold Dust Exchange</div><div class="qxp">510 xp</div><div class="qs">Remy "Two Times" - Elwynn Forest</div></div>
+      <div class="row"><div class="qi">?</div><div class="qt focus">[10] The Fargodeep Mine</div><div class="qxp">675 xp</div><div class="qs">Marshal Dughan - Elwynn Forest</div></div>
+      <div class="row"><div class="qi">?</div><div class="qt">[12] Westfall Stew</div><div class="qxp">780 xp</div><div class="qs">Salma Saldean - Westfall</div></div>
+      <div class="row"><div class="qi">?</div><div class="qt">[14] The Defias Brotherhood</div><div class="qxp">900 xp</div><div class="qs">Gryan Stoutmantle - Westfall</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- =============== 2: sorting =============== -->
+<div class="scene" id="s2">
+  <div class="copy">
+    <div class="brand"><img src="logo.svg"><span>TURN-IN TRACKER</span></div>
+    <h1>Sort by <em>level</em>, <em>zone</em> or <em>XP</em></h1>
+    <p class="sub">Group quests by the zone you turn them in, or put the biggest XP rewards first, in either direction.</p>
+  </div>
+  <div class="win" style="left:600px; top:120px;">
+    <div class="tbar"><div class="t">Ready to Turn In <b>(5)</b></div><div class="sortbtn hot">Zone</div><div class="tbtn">–</div><div class="close">✕</div></div>
+    <div class="rows">
+      <div class="zone">Elwynn Forest</div>
+      <div class="row"><div class="qi">?</div><div class="qt">[7] Kobold Candles</div><div class="qxp">450 xp</div><div class="qs">William Pestle - Elwynn Forest</div></div>
+      <div class="row"><div class="qi">?</div><div class="qt">[8] Gold Dust Exchange</div><div class="qxp">510 xp</div><div class="qs">Remy "Two Times" - Elwynn Forest</div></div>
+      <div class="row"><div class="qi">?</div><div class="qt">[10] The Fargodeep Mine</div><div class="qxp">675 xp</div><div class="qs">Marshal Dughan - Elwynn Forest</div></div>
+      <div class="zone">Westfall</div>
+      <div class="row"><div class="qi">?</div><div class="qt">[12] Westfall Stew</div><div class="qxp">780 xp</div><div class="qs">Salma Saldean - Westfall</div></div>
+      <div class="row"><div class="qi">?</div><div class="qt">[14] The Defias Brotherhood</div><div class="qxp">900 xp</div><div class="qs">Gryan Stoutmantle - Westfall</div></div>
+    </div>
+  </div>
+  <div class="menu" style="left:965px; top:168px;">
+    <div class="mt">Sort by</div>
+    <div class="mi"><span class="rad"></span>Level (low to high)</div>
+    <div class="mi"><span class="rad"></span>Level (high to low)</div>
+    <div class="mi"><span class="rad on"></span>Zone</div>
+    <div class="mi hov"><span class="rad"></span>XP (high to low)</div>
+    <div class="mi"><span class="rad"></span>XP (low to high)</div>
+  </div>
+  <svg class="cursor" style="left:1135px; top:322px;" viewBox="0 0 34 40"><path d="M3 2 L3 32 L11 25 L16 37 L22 34 L17 23 L28 23 Z" fill="#fff" stroke="#000" stroke-width="2.5" stroke-linejoin="round"/></svg>
+</div>
+
+<!-- =============== 3: click to map =============== -->
+<div class="scene" id="s3">
+  <div class="copy" style="width:380px; left:60px;">
+    <div class="brand"><img src="logo.svg"><span>TURN-IN TRACKER</span></div>
+    <h1 style="font-size:42px;">Click a quest to <em>find the turn-in</em></h1>
+    <p class="sub" style="font-size:19px;">The world map opens on the right zone, and with Questie installed the turn-in NPC's icon flashes so you can't miss it.</p>
+  </div>
+  <div class="win" style="left:470px; top:250px; width:390px;">
+    <div class="tbar"><div class="t">Ready to Turn In <b>(3)</b></div><div class="sortbtn">Lvl low</div><div class="close">✕</div></div>
+    <div class="rows">
+      <div class="row"><div class="qi">?</div><div class="qt">[7] Kobold Candles</div><div class="qxp">450 xp</div><div class="qs">William Pestle - Elwynn Forest</div></div>
+      <div class="row hl"><div class="qi">?</div><div class="qt">[10] The Fargodeep Mine</div><div class="qxp">675 xp</div><div class="qs">Marshal Dughan - Elwynn Forest</div></div>
+      <div class="row"><div class="qi">?</div><div class="qt">[12] Westfall Stew</div><div class="qxp">780 xp</div><div class="qs">Salma Saldean - Westfall</div></div>
+    </div>
+  </div>
+  <svg class="cursor" style="left:765px; top:368px;" viewBox="0 0 34 40"><path d="M3 2 L3 32 L11 25 L16 37 L22 34 L17 23 L28 23 Z" fill="#fff" stroke="#000" stroke-width="2.5" stroke-linejoin="round"/></svg>
+  <!-- arrow from window to map -->
+  <svg style="position:absolute; left:862px; top:300px;" width="70" height="90" viewBox="0 0 70 90">
+    <defs><marker id="ah" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" viewBox="0 0 10 10" refX="5" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#ffd24a"/></marker></defs>
+    <path d="M4 75 C 20 30, 35 25, 58 25" fill="none" stroke="#ffd24a" stroke-width="5" stroke-dasharray="3 11" stroke-linecap="round" marker-end="url(#ah)"/>
+  </svg>
+  <div class="map" style="left:930px; top:110px; width:330px; height:400px;">
+    <div class="mtitle">Elwynn Forest</div>
+    <svg style="position:absolute; inset:0;" width="350" height="400" viewBox="0 0 350 400">
+      <g fill="none" stroke="#7a5a2a" stroke-opacity="0.35" stroke-width="2">
+        <path d="M-10 120 C 60 90, 140 150, 220 110 S 330 80, 370 110"/>
+        <path d="M-10 300 C 80 270, 150 330, 240 290 S 330 260, 370 300"/>
+        <path d="M40 400 C 60 340, 20 290, 70 240"/>
+      </g>
+      <!-- forest blobs -->
+      <g fill="#6d8a45" fill-opacity="0.45">
+        <circle cx="70" cy="150" r="38"/><circle cx="110" cy="175" r="30"/><circle cx="280" cy="320" r="44"/>
+        <circle cx="250" cy="350" r="30"/><circle cx="300" cy="160" r="26"/>
+      </g>
+      <!-- road -->
+      <path d="M0 230 C 90 220, 140 260, 200 250 S 300 230, 350 240" fill="none" stroke="#8a6a3a" stroke-width="7" stroke-opacity="0.55"/>
+      <path d="M200 250 C 205 300, 190 340, 200 400" fill="none" stroke="#8a6a3a" stroke-width="5" stroke-opacity="0.45"/>
+      <!-- town -->
+      <g fill="#5a3a18" fill-opacity="0.7"><rect x="180" y="215" width="14" height="12"/><rect x="200" y="222" width="12" height="10"/><rect x="188" y="234" width="12" height="10"/></g>
+      <!-- other quest icons (dimmed) -->
+      <g opacity="0.35"><circle cx="95" cy="300" r="9" fill="#ffd24a"/><circle cx="290" cy="110" r="9" fill="#ffd24a"/></g>
+      <!-- flashing turn-in icon -->
+      <circle cx="150" cy="290" r="40" fill="#ffd24a" fill-opacity="0.18"/>
+      <circle cx="150" cy="290" r="27" fill="none" stroke="#ffe680" stroke-width="3" stroke-opacity="0.9"/>
+      <circle cx="150" cy="290" r="15" fill="#ffc81e" stroke="#5a3204" stroke-width="2.5"/>
+      <text x="150" y="297" text-anchor="middle" font-family="Georgia" font-weight="bold" font-size="20" fill="#3a2400">?</text>
+    </svg>
+    <div class="mlabel" style="left:200px; top:200px; font-size:14px;">Goldshire</div>
+    <div style="position:absolute; left:68px; top:340px; background:rgba(0,0,0,0.85); border:1px solid #888; padding:6px 10px; font-family:'Segoe UI',Arial,sans-serif; font-size:14px; border-radius:3px;">
+      <div style="color:#fff;">Marshal Dughan</div><div style="color:#4dff66;">The Fargodeep Mine</div>
+    </div>
+  </div>
+</div>
+
+<!-- =============== 4: completion alert =============== -->
+<div class="scene" id="s4">
+  <div class="copy">
+    <div class="brand"><img src="logo.svg"><span>TURN-IN TRACKER</span></div>
+    <h1>Hear it the <em>moment</em> a quest is done</h1>
+    <p class="sub">A sound and a chat message the instant the last objective completes. Pick from five game sounds, or turn it off.</p>
+  </div>
+  <div class="win" style="left:640px; top:70px;">
+    <div class="tbar"><div class="t">Ready to Turn In <b>(3)</b></div><div class="sortbtn">XP high</div><div class="tbtn">–</div><div class="close">✕</div></div>
+    <div class="rows">
+      <div class="row"><div class="qi">?</div><div class="qt">[14] The Defias Brotherhood</div><div class="qxp">900 xp</div><div class="qs">Gryan Stoutmantle - Westfall</div></div>
+      <div class="row new"><div class="qi">?</div><div class="qt">[10] The Fargodeep Mine</div><div class="qxp">675 xp</div><div class="qs">Marshal Dughan - Elwynn Forest</div></div>
+      <div class="row"><div class="qi">?</div><div class="qt">[7] Kobold Candles</div><div class="qxp">450 xp</div><div class="qs">William Pestle - Elwynn Forest</div></div>
+    </div>
+  </div>
+  <svg class="speaker" style="left:1130px; top:250px;" width="110" height="90" viewBox="0 0 110 90">
+    <path d="M10 32 H28 L52 12 V78 L28 58 H10 Z" fill="#ffd24a" stroke="#5a3204" stroke-width="3" stroke-linejoin="round"/>
+    <g fill="none" stroke="#ffd24a" stroke-width="5" stroke-linecap="round">
+      <path d="M66 30 Q76 45 66 60"/><path d="M78 20 Q94 45 78 70" opacity="0.75"/><path d="M90 10 Q112 45 90 80" opacity="0.5"/>
+    </g>
+  </svg>
+  <div class="chat" style="left:600px; top:440px;">
+    <div class="c-sys">Experience gained: 120.</div>
+    <div class="c-obj">Scout through the Fargodeep Mine (Complete)</div>
+    <div><span class="c-tag">Turn-In Tracker:</span> <span class="c-ok">Ready to turn in:</span> <span class="c-say">The Fargodeep Mine</span></div>
+  </div>
+</div>
+
+<script>
+  var id = (location.hash || "#s1").slice(1);
+  var el = document.getElementById(id);
+  if (el) el.classList.add("on");
+</script>
+</body>
+</html>
