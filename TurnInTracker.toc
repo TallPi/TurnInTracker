@@ -2,11 +2,12 @@
 ## Title: Turn-In Tracker
 ## Notes: A small window listing only the quests that are ready to hand in. Click one to see where to turn it in on the map.
 ## Author: Yxmord
-## Version: 1.0.0
+## Version: 1.2.0
 ## Category: Quests
 ## IconTexture: Interface\AddOns\TurnInTracker\Media\Icon.png
 ## X-License: MIT
 ## X-Website: https://github.com/TallPi/TurnInTracker
+## X-Curse-Project-ID: 1875663
 ## SavedVariables: TurnInTrackerDB
 ## OptionalDeps: Questie
 

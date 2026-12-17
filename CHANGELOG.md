@@ -1,6 +1,12 @@
 # Changelog
 
-## 1.0.0 - Initial release
+## 1.2.0
+- **Zone sort now groups by continent.** Quests are listed under continent headings (Eastern Kingdoms, Kalimdor, ...) and then under zone headings, so the list follows one route instead of bouncing between continents.
+- The continent and zone you're in are listed first, and the order updates as you travel.
+- Dungeon and sub-zone turn-ins are grouped under their zone.
+
+## 1.1.0 - Initial release
+_The same code is tagged v1.0.0 on GitHub._
 
 A dedicated window that lists only the quests ready to turn in.
 

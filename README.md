@@ -17,7 +17,7 @@ Vibecoded with Claude because i have access, and couldnt find what i wanted in a
 - **Completion sound.** A sound plays and a chat message appears the moment a quest's objectives are done. Choose from 5 game sounds, or turn it off.
 - **Sorting:**
   - Level, low to high or high to low
-  - Zone, grouped under zone headings
+  - Zone, grouped by continent and then zone, starting with where you are
   - XP, high to low or low to high
 - **Stays out of the way.** The window hides itself when nothing is ready and pops up when something is. It can be moved, locked and collapsed.
 

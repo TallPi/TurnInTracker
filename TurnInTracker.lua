@@ -13,6 +13,7 @@ local ADDON_NAME = ...
 local WIDTH      = 290
 local ROW_HEIGHT = 32
 local ZONE_H     = 18
+local CONT_H     = 22
 local HEADER_H   = 24
 local PAD        = 6
 
@@ -22,7 +23,7 @@ local PAD        = 6
 local SORTS = {
     { key = "level_asc",  label = "Level (low to high)",  short = "Lvl low"  },
     { key = "level_desc", label = "Level (high to low)",  short = "Lvl high" },
-    { key = "zone",       label = "Zone",                 short = "Zone"     },
+    { key = "zone",       label = "Zone (by continent)",  short = "Zone"     },
     { key = "xp_desc",    label = "XP (high to low)",     short = "XP high"  },
     { key = "xp_asc",     label = "XP (low to high)",     short = "XP low"   },
 }
@@ -50,7 +51,7 @@ local DEFAULTS = {
 
 local db
 local quests = {}
-local questRows, zoneRows = {}, {}
+local questRows, zoneRows, contRows = {}, {}, {}
 
 local function Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99Turn-In Tracker:|r " .. msg)
@@ -82,10 +83,10 @@ local function QuestieModule(name)
     return ok and mod or nil
 end
 
--- Turn-in NPC/object name and zone name, if Questie knows them.
+-- Turn-in NPC/object name, zone name and uiMapID, if Questie knows them.
 local function GetFinisherInfo(questID)
     if not QuestieReady() then return end
-    local ok, name, zoneName = pcall(function()
+    local ok, name, zoneName, mapID = pcall(function()
         local QuestieDB = QuestieModule("QuestieDB")
         local DistanceUtils = QuestieModule("DistanceUtils")
         local ZoneDB = QuestieModule("ZoneDB")
@@ -93,15 +94,55 @@ local function GetFinisherInfo(questID)
         local quest = QuestieDB.GetQuest(questID)
         if not (quest and quest.Finisher) then return end
         local _, areaID, npcName = DistanceUtils.GetNearestFinisherOrStarter(quest.Finisher)
-        local zone
+        local zone, uiMapID
         if areaID and ZoneDB and ZoneDB.GetUiMapIdByAreaId then
-            local uiMapID = ZoneDB:GetUiMapIdByAreaId(areaID)
+            uiMapID = ZoneDB:GetUiMapIdByAreaId(areaID)
             local info = uiMapID and C_Map.GetMapInfo(uiMapID)
             zone = info and info.name
         end
-        return npcName, zone
+        return npcName, zone, uiMapID
     end)
-    if ok then return name, zoneName end
+    if ok then return name, zoneName, mapID end
+end
+
+---------------------------------------------------------------------------
+-- Map helpers: which zone and continent a map belongs to
+---------------------------------------------------------------------------
+local MAPTYPE_CONTINENT = (Enum and Enum.UIMapType and Enum.UIMapType.Continent) or 2
+local MAPTYPE_ZONE      = (Enum and Enum.UIMapType and Enum.UIMapType.Zone) or 3
+
+-- Walks up the map tree from uiMapID to the first map of the given type
+-- (dungeons and sub-zones resolve to their zone, zones to their continent).
+-- Returns that map's info table ({ mapID, name, ... }) or nil.
+local ancestorCache = {}
+local function FindAncestor(uiMapID, mapType)
+    if not uiMapID or uiMapID == 0 then return end
+    local key = uiMapID .. ":" .. mapType
+    local cached = ancestorCache[key]
+    if cached ~= nil then return cached or nil end
+    local found = false
+    local id = uiMapID
+    for _ = 1, 12 do -- the map tree is shallow; the limit only guards against loops
+        local info = C_Map.GetMapInfo(id)
+        if not info then break end
+        if info.mapType == mapType then
+            found = info
+            break
+        end
+        if not info.parentMapID or info.parentMapID == 0 then break end
+        id = info.parentMapID
+    end
+    ancestorCache[key] = found
+    return found or nil
+end
+
+-- The game's own map for a quest (used when Questie doesn't know the finisher).
+local function GetQuestMapID(questID)
+    local mapID = GetQuestUiMapID and GetQuestUiMapID(questID)
+    if (not mapID or mapID == 0) and C_QuestLog.GetNextWaypoint then
+        mapID = C_QuestLog.GetNextWaypoint(questID)
+    end
+    if mapID and mapID ~= 0 then return mapID end
 end
 
 -- Quest XP reward (Questie's database, adjusted for your level). 0 if unknown.
@@ -187,7 +228,12 @@ end
 local COMPARE = {
     level_asc  = function(a, b) return ByLevel(a, b, false) end,
     level_desc = function(a, b) return ByLevel(a, b, true) end,
+    -- Continent first (yours on top), then zone (yours on top), then level,
+    -- so the list follows a route instead of bouncing between continents.
     zone = function(a, b)
+        if a.contRank ~= b.contRank then return a.contRank < b.contRank end
+        if a.continent ~= b.continent then return a.continent < b.continent end
+        if a.zoneRank ~= b.zoneRank then return a.zoneRank < b.zoneRank end
         if a.zone ~= b.zone then return a.zone < b.zone end
         return ByLevel(a, b, false)
     end,
@@ -207,6 +253,12 @@ local function CollectReadyQuests()
     local inLog = {}
     local numEntries = C_QuestLog.GetNumQuestLogEntries()
     local header
+
+    -- Where the player is, so their own continent and zone sort first.
+    local playerMap = C_Map.GetBestMapForUnit("player")
+    local playerZone = FindAncestor(playerMap, MAPTYPE_ZONE)
+    local playerCont = FindAncestor(playerMap, MAPTYPE_CONTINENT)
+
     for i = 1, numEntries do
         local info = C_QuestLog.GetInfo(i)
         if info then
@@ -217,7 +269,10 @@ local function CollectReadyQuests()
                 if not info.isHidden
                     and C_QuestLog.IsComplete(info.questID)
                     and not (C_QuestLog.IsFailed and C_QuestLog.IsFailed(info.questID)) then
-                    local npc, zone = GetFinisherInfo(info.questID)
+                    local npc, zone, uiMapID = GetFinisherInfo(info.questID)
+                    uiMapID = uiMapID or GetQuestMapID(info.questID)
+                    local zoneInfo = FindAncestor(uiMapID, MAPTYPE_ZONE)
+                    local contInfo = FindAncestor(uiMapID, MAPTYPE_CONTINENT)
                     local sub
                     if npc then
                         sub = npc .. ((zone and zone ~= "") and (" - " .. zone) or "")
@@ -231,7 +286,12 @@ local function CollectReadyQuests()
                         title = info.title or ("Quest " .. info.questID),
                         level = info.level,
                         sub = sub,
-                        zone = (zone and zone ~= "" and zone) or header or "Other",
+                        zone = (zoneInfo and zoneInfo.name) or (zone ~= "" and zone) or header or "Other",
+                        zoneRank = (zoneInfo and playerZone and zoneInfo.mapID == playerZone.mapID) and 0 or 1,
+                        continent = contInfo and contInfo.name or "Other",
+                        -- 0 = your continent, 1 = other continents, 2 = unknown (listed last)
+                        contRank = not contInfo and 2
+                            or ((playerCont and contInfo.mapID == playerCont.mapID) and 0 or 1),
                         xp = GetQuestXP(info.questID),
                     }
                 end
@@ -521,6 +581,24 @@ local function GetZoneRow(i)
     return z
 end
 
+-- Continent heading: white text with a thin rule running to the right edge.
+local function GetContinentRow(i)
+    local c = contRows[i]
+    if c then return c end
+    c = CreateFrame("Frame", nil, frame)
+    c:SetHeight(CONT_H)
+    c.text = c:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    c.text:SetPoint("LEFT", 2, 0)
+    c.text:SetJustifyH("LEFT")
+    c.line = c:CreateTexture(nil, "ARTWORK")
+    c.line:SetColorTexture(0.3, 0.8, 0.4, 0.45)
+    c.line:SetHeight(1)
+    c.line:SetPoint("LEFT", c.text, "RIGHT", 6, 0)
+    c.line:SetPoint("RIGHT", c, "RIGHT", -2, 0)
+    contRows[i] = c
+    return c
+end
+
 function Refresh()
     if not db then return end
     local inLog = CollectReadyQuests()
@@ -540,21 +618,34 @@ function Refresh()
     end
 
     local y = HEADER_H + PAD
-    local usedQuest, usedZone = 0, 0
+    local usedQuest, usedZone, usedCont = 0, 0, 0
     local focusedID = C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID and C_SuperTrack.GetSuperTrackedQuestID()
     local groupByZone = db.sort == "zone"
-    local lastZone
+    local lastZone, lastCont
 
     if not db.collapsed then
         for i = 1, n do
             local q = quests[i]
+
+            if groupByZone and q.continent ~= lastCont then
+                lastCont = q.continent
+                lastZone = nil -- a new continent always starts a new zone heading
+                usedCont = usedCont + 1
+                local c = GetContinentRow(usedCont)
+                c:ClearAllPoints()
+                c:SetPoint("TOPLEFT", PAD + 2, -(y + (usedCont > 1 and 4 or 0)))
+                c:SetPoint("RIGHT", frame, "RIGHT", -PAD, 0)
+                c.text:SetText(q.continent)
+                c:Show()
+                y = y + CONT_H + (usedCont > 1 and 4 or 0)
+            end
 
             if groupByZone and q.zone ~= lastZone then
                 lastZone = q.zone
                 usedZone = usedZone + 1
                 local z = GetZoneRow(usedZone)
                 z:ClearAllPoints()
-                z:SetPoint("TOPLEFT", PAD + 4, -(y + 3))
+                z:SetPoint("TOPLEFT", PAD + 10, -(y + 3))
                 z:SetText(q.zone)
                 z:Show()
                 y = y + ZONE_H
@@ -586,6 +677,9 @@ function Refresh()
     end
     for i = usedZone + 1, #zoneRows do
         zoneRows[i]:Hide()
+    end
+    for i = usedCont + 1, #contRows do
+        contRows[i]:Hide()
     end
 
     emptyText:SetShown(not db.collapsed and n == 0)

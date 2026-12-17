@@ -23,7 +23,7 @@ A sound plays and a chat message appears the instant a quest becomes ready, so y
 
 ### Sort it your way
 - **Level:** low to high, or high to low
-- **Zone:** grouped under zone headings, ideal for planning a run back to town
+- **Zone:** grouped by continent and then zone, with the continent and zone you are in listed first, so you can plan one route instead of bouncing between continents
 - **XP:** biggest rewards first, or smallest first
 
 ### Stays out of your way
